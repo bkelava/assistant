@@ -128,10 +128,21 @@ export function parseMoney(value) {
   if (typeof value === "number") return Number.isFinite(value) ? value : 0;
   const raw = String(value ?? "").trim();
   if (!raw) return 0;
-  const negative = raw.startsWith("-");
+  // "-" (typed) and "−" (the minus sign toLocaleString renders for hr-HR) both count.
+  const negative = /^[-−]/.test(raw);
   const cleaned = raw.replace(/[^\d,]/g, "").replace(",", ".");
   const number = Number(cleaned);
   return Number.isFinite(number) ? (negative ? -Math.abs(number) : number) : 0;
+}
+
+// Builds a Croatian money display string from a raw right-to-left digit buffer
+// (e.g. "150000" -> "1.500,00"): the last two digits are always the cents, exactly
+// like a POS/bank terminal keypad where every new digit pushes in from the right.
+export function moneyDigitsToDisplay(digits, negative) {
+  if (!digits) return "0,00";
+  const padded = digits.padStart(3, "0");
+  const number = Number(`${padded.slice(0, -2)}.${padded.slice(-2)}`);
+  return formatMoney(negative ? -number : number);
 }
 
 // Onblur normalizer for <input class="money-input">. Pure-digit typing keeps the
@@ -145,9 +156,7 @@ export function normalizeMoney(value) {
   const negative = raw.startsWith("-");
   const digits = raw.replace(/\D/g, "");
   if (!digits) return "0,00";
-  const padded = digits.padStart(3, "0");
-  const number = Number(`${padded.slice(0, -2)}.${padded.slice(-2)}`);
-  return formatMoney(negative ? -number : number);
+  return moneyDigitsToDisplay(digits, negative);
 }
 
 export function normalizePercent(value, minimum) {

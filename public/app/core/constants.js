@@ -1,6 +1,6 @@
 // Keep in sync with the "version" field in package.json — this static site has no
 // build step to copy it automatically.
-export const appVersion = "1.0.3";
+export const appVersion = "1.0.4";
 
 export const emptySessionData = {
   employers: [],
@@ -94,6 +94,7 @@ export function getTemplateLastUpdated(type) {
 // here whenever you update a template's legal text or business logic, so users can
 // see what changed and when. Dates use ISO format (YYYY-MM-DD).
 export const changelog = [
+  { date: "2026-08-22", summary: "Popravljen ispis radnog vremena u ugovoru o radu (sada prati stvarno odabranu opciju: jednokratno/dvokratno/klizno/prema opisu), dodan unos novčanih iznosa isključivo zdesna nalijevo (kao na POS/bankomatu) i prilagođena prozirnost vodenog žiga." },
   { date: "2026-08-01", summary: "Dodane kratke upute (i) uz manje razumljiva polja (npr. otkazni rokovi, ZK/k.č. opis), popravljen prikaz aplikacije na mobitelu i dodan ovaj popis promjena." },
   { date: "2026-08-01", summary: "Dodan uvodni vodič za nove korisnike, prazna stanja s pozivom na akciju, pretraga predložaka dokumenata, grupirani prikaz nacrta i provjera obaveznih polja prije generiranja dokumenta." },
   { date: "2026-08-01", summary: "GFI: dodan uvoz FINA GFI-POD Excel obrasca s automatskim popunjavanjem podataka i generator Bilježaka uz financijske izvještaje." },
