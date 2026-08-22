@@ -13,9 +13,14 @@ function makeContractDocument(title, parts) {
 }
 
 function salaryAndWorkSections(context) {
-  const shiftText = context.working_shift_description
-    ? `${b(`${context.working_shift}: ${context.working_shift_description}.`)}`
-    : `${b(context.working_shift)} , te počinje-završava ${b(`${context.working_time_start} - ${context.working_time_end}.`)}`;
+  // Mirrors the show/hide toggle in ui/documents.js updateWorkingShift(): jednokratno
+  // and klizno print the start-end time range, dvokratno and prema opisu print the
+  // free-text description (the description field always holds a value, hidden or not,
+  // so it can't be used on its own to pick the branch).
+  const usesTime = context.working_shift === "jednokratno" || context.working_shift === "klizno";
+  const shiftText = usesTime
+    ? `${b(context.working_shift)} , te počinje-završava ${b(`${context.working_time_start} - ${context.working_time_end}.`)}`
+    : `${b(`${context.working_shift}: ${context.working_shift_description}.`)}`;
 
   return [
     center("II. Plaće i naknade"),

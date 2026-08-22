@@ -1,5 +1,5 @@
 import { $, $$, state, appVersion, changelog } from "../core/constants.js";
-import { escapeHtml, toast, formatDate, createId, normalizeMoney, normalizePercent, normalizeCroatianDate, syncDatePickerFromDisplay } from "../core/utils.js";
+import { escapeHtml, toast, formatDate, createId, normalizeMoney, normalizePercent, normalizeCroatianDate, syncDatePickerFromDisplay, moneyDigitsToDisplay } from "../core/utils.js";
 import { loadData, importJsonData, isDirty } from "../core/storage.js";
 import { isFileSystemAccessSupported, openLocalFile, saveLocalFile, currentFileName } from "../io/localfile.js";
 import { enhanceCroatianDatePickers, enhanceCroatianTimePickers, focusForm } from "./shared.js";
@@ -106,8 +106,65 @@ function bindLocalFileControls() {
 
 // --- Global form behaviors (cross-view input normalizers) ---
 
+// POS/bank-terminal style entry for <input class="money-input">: digits can only be
+// typed in from the right (each keypress pushes into the cents position and shifts
+// everything else left), Backspace removes the last digit, and the caret is pinned
+// to the end so the value can never be edited in the middle.
+function bindMoneyInputMasking(input) {
+  let negative = input.value.trim().startsWith("-");
+
+  const currentDigits = () => input.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+
+  const render = (digits) => {
+    input.value = moneyDigitsToDisplay(digits, negative);
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+  };
+
+  const pinCaretToEnd = () => {
+    const end = input.value.length;
+    if (input.selectionStart !== end || input.selectionEnd !== end) input.setSelectionRange(end, end);
+  };
+
+  input.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (/^[0-9]$/.test(event.key)) {
+      event.preventDefault();
+      render((currentDigits() + event.key).slice(-15));
+      return;
+    }
+    if (event.key === "Backspace" || event.key === "Delete") {
+      event.preventDefault();
+      render(currentDigits().slice(0, -1));
+      return;
+    }
+    if (event.key === "-") {
+      event.preventDefault();
+      negative = !negative;
+      render(currentDigits());
+      return;
+    }
+    if (["Tab", "Enter", "Escape", "Home", "End", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+  });
+
+  input.addEventListener("paste", (event) => {
+    event.preventDefault();
+    const text = (event.clipboardData || window.clipboardData).getData("text");
+    negative = text.trim().startsWith("-");
+    render(text.replace(/\D/g, "").slice(-15));
+  });
+
+  input.addEventListener("focus", pinCaretToEnd);
+  input.addEventListener("click", pinCaretToEnd);
+  input.addEventListener("keyup", pinCaretToEnd);
+}
+
 function bindGlobalFormBehaviors() {
-  $$(".money-input").forEach((input) => input.addEventListener("blur", () => { input.value = normalizeMoney(input.value); }));
+  $$(".money-input").forEach((input) => {
+    if (!input.readOnly) bindMoneyInputMasking(input);
+    input.addEventListener("blur", () => { input.value = normalizeMoney(input.value); });
+  });
   $$(".percent-input").forEach((input) => input.addEventListener("blur", () => { input.value = normalizePercent(input.value, Number(input.dataset.minimum)); }));
   $$(".date-hr-input").forEach((input) => {
     input.addEventListener("blur", () => {
