@@ -12,3 +12,8 @@ dist/
 *.pdf
 *.xls
 *.xlsx
+test-results/
+playwright-report/
+blob-report/
+playwright.config.js
+tests/

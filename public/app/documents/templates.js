@@ -1,5 +1,5 @@
 import { state } from "../core/constants.js";
-import { formatDate, normalizeMoney, htmlToText, formatAddress, getEmployer, getEmployee, partyDisplayName, partyOib } from "../core/utils.js";
+import { formatDate, normalizeMoney, safeMultiline, htmlToText, formatAddress, getEmployer, getEmployee, partyDisplayName, partyOib } from "../core/utils.js";
 import { p, center, centerTitle, b, ul, twoPartySignature, singleSignature } from "./shared.js";
 import { buildBlankDocument } from "./blank.js";
 

@@ -1,6 +1,6 @@
 import { state, employmentDocumentDefinitions } from "../core/constants.js";
 import { escapeHtml, formatAddress, safeMultiline, htmlToText, formatDate } from "../core/utils.js";
-import { p, center, centerTitle, b, signatureHtml } from "./shared.js";
+import { p, center, centerTitle, b, ol, signatureHtml } from "./shared.js";
 
 // --- Free-text helper ---
 
