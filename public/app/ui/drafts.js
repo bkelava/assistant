@@ -12,6 +12,59 @@ import {
   updateErvNonWorkingDays, updateDocumentDisplayFields, renderDocumentPicker
 } from "./documents.js";
 import { buildDocument } from "../documents/index.js";
+import { resolveParty } from "../documents/templates.js";
+
+// --- Party resolution (same field rules as the document builders in documents/*.js) ---
+// The form holds fields for every document type and hidden sections keep stale values,
+// so a draft's parties must come only from the fields the current type actually uses.
+
+const employerName = (id) => state.employers.find((e) => e.id === id)?.company_name || "";
+const employeeName = (id) => {
+  const e = state.employees.find((item) => item.id === id);
+  return e ? `${e.name || ""} ${e.lastname || ""}`.trim() : "";
+};
+
+export function draftPartyNames(data) {
+  const type = data.type || "full_time";
+  let parts;
+  if (type === "accounting_services") {
+    parts = [employerName(data.services_client_id), state.accounting.find((a) => a.id === data.services_accounting_id)?.company_name || ""];
+  } else if (templateDocumentFieldSets[type]) {
+    parts = [resolveParty("pa", data).name, resolveParty("pb", data).name];
+  } else if (type === "annex_a1" || type === "annex_standard") {
+    parts = [employerName(data.a1_employer_id), employeeName(data.a1_employee_id)];
+  } else if (type === "erv") {
+    parts = [employerName(data.erv_employer_id), employeeName(data.erv_employee_id)];
+  } else {
+    // full_time, part_time and all employmentDocumentDefinitions types
+    parts = [employerName(data.employer_id), employeeName(data.employee_id)];
+  }
+  return parts.filter(Boolean);
+}
+
+function docTypeOptionLabel(type) {
+  const option = Array.from($("#contractType")?.options || []).find((o) => o.value === type);
+  return option?.text || type;
+}
+
+// Re-derive party names of stored drafts (older versions saved wrong parties).
+// Auto-generated names are regenerated; names the user renamed are kept.
+function normalizeDrafts() {
+  let changed = false;
+  state.drafts.forEach((draft) => {
+    if (!draft.formData) return;
+    const parts = draftPartyNames({ ...draft.formData, type: draft.type || draft.formData.type });
+    if (!parts.length) return;
+    const partyName = parts.join(", ");
+    if (draft.partyName === partyName) return;
+    const label = docTypeOptionLabel(draft.type);
+    const oldAutoName = draft.partyName ? `${label} – ${draft.partyName}` : label;
+    if (draft.name === oldAutoName) draft.name = `${label} – ${partyName}`;
+    draft.partyName = partyName;
+    changed = true;
+  });
+  if (changed) writeDrafts();
+}
 
 function draftRowHtml(draft, { showTypeBadge = true } = {}) {
   const party = draft.partyName || draft.name;
@@ -63,20 +116,7 @@ export function saveDraft() {
   const type = data.type || "full_time";
   const typeSelect = $("#contractType");
   const docTypeLabel = typeSelect.options[typeSelect.selectedIndex]?.text || type;
-  const employerId = data.employer_id || data.a1_employer_id || data.erv_employer_id || data.services_client_id;
-  const employeeId = data.employee_id || data.a1_employee_id || data.erv_employee_id;
-  const employer = state.employers.find((e) => e.id === employerId);
-  const employee = state.employees.find((e) => e.id === employeeId);
-  const paPartyName = templateDocumentFieldSets[type]
-    ? (data.pa_source === "adhoc_company" || data.pa_source === "adhoc_person"
-        ? data.pa_name
-        : state.employers.find((e) => e.id === data.pa_entity_id)?.company_name ||
-          state.employees.find((e) => e.id === data.pa_entity_id)?.name)
-    : null;
-  const partyParts = [
-    employer?.company_name || paPartyName,
-    employee ? `${employee.name} ${employee.lastname}`.trim() : ""
-  ].filter(Boolean);
+  const partyParts = draftPartyNames(data);
   const partyName = partyParts.join(", ");
   const autoName = partyParts.length ? `${docTypeLabel} – ${partyParts.join(", ")}` : docTypeLabel;
   const draft = {
@@ -143,6 +183,7 @@ export function deleteDraft(id) {
 }
 
 export function renderDrafts() {
+  normalizeDrafts();
   const countEl = $("#draftCount");
   if (countEl) countEl.textContent = state.drafts.length;
   renderDocumentPicker();
